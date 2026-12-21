@@ -2,6 +2,17 @@
 
 Notable changes to `lau-bigfun`, newest first. Versions not listed here were never published.
 
+## 0.5.3 - 2026-12-21
+
+### Added
+
+- `FilelistError::NameTooLong`, for the filelist case under **Fixed**.
+
+### Fixed
+
+- A filelist name over 256 characters fails with `FilelistError::NameTooLong` at its line. A crafted name with thousands of path segments made planning an unpack, `--dry-run` included, use memory that grew with the square of its length: about 1 GB for a 64 KB name. The longest name in a retail filelist has 91 characters. **A filelist with a longer name no longer loads; remove every such line, or comment it out with `#`, to load the rest.**
+- The command-line tool names the filelist when it reports a problem on one of its lines, as in `in filelist 'names.txt': the name on line 12 is longer than 256 characters`. With several `--filelist` options, the error didn't say which file the line was in.
+
 ## 0.5.2 - 2026-11-26
 
 ### Added

@@ -124,9 +124,9 @@ mod non_exhaustive_guards {
     ///         FilelistError::Io { .. }
     ///         | FilelistError::TooLarge { .. }
     ///         | FilelistError::InvalidUtf16 { .. } => None,
-    ///         FilelistError::InvalidFilename { line, .. } | FilelistError::NulCharacter { line } => {
-    ///             Some(*line)
-    ///         }
+    ///         FilelistError::InvalidFilename { line, .. }
+    ///         | FilelistError::NulCharacter { line }
+    ///         | FilelistError::NameTooLong { line, .. } => Some(*line),
     ///     }
     /// }
     /// ```

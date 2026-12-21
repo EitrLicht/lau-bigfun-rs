@@ -1,0 +1,5 @@
+# Settings for check-advisories.sh.
+
+[advisories]
+# Since 0.22.0 cargo-deny reports an unmaintained crate only when it is a direct dependency.
+unmaintained = "all"

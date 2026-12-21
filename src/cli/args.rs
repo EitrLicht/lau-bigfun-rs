@@ -1,13 +1,14 @@
 //! Command-line argument definitions and value parsers.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use thiserror::Error;
 
 use lau_bigfun::{
-    Bigfile, BigfileError, Endian, EntryFilter, FilterError, HashDictionary, OpenOptions,
-    VariantLayout, name_hash, trim_name,
+    Bigfile, BigfileError, Endian, EntryFilter, FilelistError, FilterError, HashDictionary,
+    OpenOptions, VariantLayout, name_hash, trim_name,
 };
 
 use super::output::StatusReporter;
@@ -184,7 +185,8 @@ impl DictionaryArgs {
     pub(crate) fn load(&self) -> Result<HashDictionary, Box<dyn std::error::Error>> {
         let mut dict = HashDictionary::new();
         for path in &self.filelists {
-            dict.load_file(path)?;
+            dict.load_file(path)
+                .map_err(|err| with_filelist_path(err, path))?;
         }
         Ok(dict)
     }
@@ -218,6 +220,29 @@ impl DictionaryArgs {
             status.println(format_args!("warning: entries will be unnamed: {reason}"));
         }
         Ok(dict)
+    }
+}
+
+/// Names the filelist whose line `source` reports, since that error gives only the line.
+#[derive(Debug, Error)]
+#[error("in filelist '{path}'")]
+struct FilelistLineError {
+    path: PathBuf,
+    source: FilelistError,
+}
+
+/// Converts `err` from loading the filelist at `path` for display, naming the filelist when `err`
+/// doesn't, so the message is clear when several are loaded.
+fn with_filelist_path(err: FilelistError, path: &Path) -> Box<dyn std::error::Error> {
+    match err {
+        FilelistError::Io { .. }
+        | FilelistError::TooLarge { .. }
+        | FilelistError::InvalidUtf16 { .. } => err.into(),
+        source => FilelistLineError {
+            path: path.to_path_buf(),
+            source,
+        }
+        .into(),
     }
 }
 

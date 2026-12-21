@@ -50,6 +50,35 @@ fn ambiguous_segment_length_error_names_the_flag() {
 }
 
 #[test]
+fn filelist_line_error_names_its_filelist() {
+    let (dir, archive_path) = create_synthetic_archive("filelist_line_error");
+    let good = write_filelist(&dir);
+    let bad = dir.join("bad.txt");
+    fs::write(&bad, "# comment\npc-w\\\u{0100}.drm\n").unwrap();
+
+    let [a, good, bad] = [&archive_path, &good, &bad].map(|path| path.to_str().unwrap());
+    let err = exec_args(&["info", a, "--filelist", good, "--filelist", bad], false).unwrap_err();
+
+    assert!(
+        err.starts_with(&format!(
+            "in filelist '{bad}': invalid filename on line 2: "
+        )),
+        "{err}"
+    );
+}
+
+#[test]
+fn unreadable_filelist_error_names_the_filelist_once() {
+    let (dir, archive_path) = create_synthetic_archive("filelist_missing");
+    let missing = dir.join("missing.txt");
+
+    let [a, missing] = [&archive_path, &missing].map(|path| path.to_str().unwrap());
+    let err = exec_args(&["info", a, "--filelist", missing], false).unwrap_err();
+
+    assert_eq!(err.matches(missing).count(), 1, "{err}");
+}
+
+#[test]
 fn undetermined_segment_length_error_names_single_part() {
     let dir = TempDir::new("undetermined_stride");
     write_one_record_archives(&dir, &[("bigfile.000", 0x1000), ("bigfile.001", 0x2000)]);

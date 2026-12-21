@@ -56,6 +56,16 @@ pub enum FilelistError {
         line: usize,
     },
 
+    /// A line holds a name far longer than any the games use, which could make planning an unpack
+    /// use excessive memory.
+    #[error("the name on line {line} is longer than {limit} characters")]
+    NameTooLong {
+        /// Line number, counting from 1.
+        line: usize,
+        /// The limit in characters.
+        limit: usize,
+    },
+
     /// The file starts with a UTF-16 byte order mark, but what follows is not valid UTF-16: it
     /// has an odd number of bytes or an unpaired surrogate.
     #[error("'{path}' starts with a UTF-16 byte order mark but is not valid UTF-16")]
@@ -68,6 +78,11 @@ pub enum FilelistError {
 /// Largest file [`HashDictionary::load_file`] reads (64 MiB). Retail filelists are under 1 MiB, so
 /// a larger file is not a filelist, and reading it whole could exhaust memory.
 const MAX_FILELIST_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Longest name [`HashDictionary::load_str`] accepts, in characters. The longest in a retail
+/// filelist has 91. Planning an unpack keeps every ancestor directory of a path, which for a deep
+/// name takes memory that grows with the square of its length.
+const MAX_NAME_CHARS: usize = 256;
 
 /// Where an entry unpacks to, relative to the output directory, as
 /// [`HashDictionary::relative_path_or_fallback`] chooses it.
@@ -104,8 +119,9 @@ impl HashDictionary {
     /// # Errors
     ///
     /// Fails at the first line that holds a NUL character, with [`FilelistError::NulCharacter`],
-    /// or a character above `U+00FF`, with [`FilelistError::InvalidFilename`]; comment lines
-    /// count for the NUL. The lines before it stay loaded.
+    /// a name over 256 characters, with [`FilelistError::NameTooLong`], or a character above
+    /// `U+00FF`, with [`FilelistError::InvalidFilename`]; comment lines count only for the NUL.
+    /// The lines before it stay loaded.
     pub fn load_str(&mut self, content: &str) -> Result<usize, FilelistError> {
         let mut loaded = 0usize;
         for (idx, raw_line) in Self::filelist_lines(content).enumerate() {
@@ -115,6 +131,12 @@ impl HashDictionary {
             let Some(line) = Self::parse_filelist_line(raw_line) else {
                 continue;
             };
+            if line.chars().nth(MAX_NAME_CHARS).is_some() {
+                return Err(FilelistError::NameTooLong {
+                    line: idx + 1,
+                    limit: MAX_NAME_CHARS,
+                });
+            }
             let h = name_hash(line).map_err(|source| FilelistError::InvalidFilename {
                 line: idx + 1,
                 source,
@@ -372,6 +394,43 @@ mod tests {
             "{err:?}"
         );
         assert_eq!(dict.get(0x5FF9_1900), Some(r"pc-w\lara.drm"));
+    }
+
+    #[test]
+    fn rejects_a_name_over_the_length_limit_at_its_line() {
+        let name = "a".repeat(MAX_NAME_CHARS + 1);
+
+        let err = HashDictionary::new()
+            .load_str(&format!("# comment\n{name}\n"))
+            .unwrap_err();
+
+        assert!(
+            matches!(
+                err,
+                FilelistError::NameTooLong {
+                    line: 2,
+                    limit: MAX_NAME_CHARS
+                }
+            ),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn measures_a_name_in_characters_after_trimming() {
+        let name = "\u{e9}".repeat(MAX_NAME_CHARS);
+        let mut dict = HashDictionary::new();
+
+        dict.load_str(&format!("  {name}\t\n")).unwrap();
+
+        assert_eq!(dict.get(name_hash(&name).unwrap()), Some(name.as_str()));
+    }
+
+    #[test]
+    fn ignores_a_comment_over_the_name_length_limit() {
+        let comment = format!("#{}\n", "a".repeat(MAX_NAME_CHARS));
+
+        assert_eq!(HashDictionary::new().load_str(&comment).unwrap(), 0);
     }
 
     #[test]

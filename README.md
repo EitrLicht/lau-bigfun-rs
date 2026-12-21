@@ -125,7 +125,7 @@ lau-bigfun unpack /path/to/bigfile.000 -o ./unpacked --filelist names.txt --glob
 | `--endian <auto\|little\|big>` | TOC byte order (aliases `le`, `be`; default `auto`). Auto-detects `little` (PC/PS2/PSP/Xbox) vs. `big` (PS3/Xbox 360/Wii) from FAT and part geometry, or enforces the specified order strictly. |
 | `--segment-length <BYTES>` | Virtual segment stride in hex or decimal (e.g. `0x7ff00000` or `0x09600000`). Auto-detected from 1 MiB-aligned multi-part spill boundaries when omitted; an archive that fits two lengths is refused until one is given. A given value is used only if it is 1 MiB-aligned and every part file and record fits it. |
 | `--single-part` | Open exactly the given file as one archive: no gathering of numbered `.000`, `.001`, ... parts and no `.dat` name resolution. For games whose numbered files are separate archives, each with its own TOC (e.g. `PATCH.000` and `PATCH.001`). Takes a file, not a directory; conflicts with `--segment-length`. |
-| `--filelist <FILE>` | Load a filename list in UTF-8, Latin-1, or UTF-16 with a byte order mark, with one asset path per line, written as the game hashes it (e.g. `pc-w\lara.drm`). Blank lines and lines starting with `#` are ignored. A file over 64 MiB is rejected, and so is a line holding a NUL character, as UTF-16 without a byte order mark does. Repeatable, and later lists override earlier ones on a matching hash. See [Filelists](#filelists) for what each command does without one. |
+| `--filelist <FILE>` | Load a filename list in UTF-8, Latin-1, or UTF-16 with a byte order mark, with one asset path per line, written as the game hashes it (e.g. `pc-w\lara.drm`). Blank lines and lines starting with `#` are ignored. A file over 64 MiB is rejected, and so is one with a name over 256 characters or a NUL character, as UTF-16 without a byte order mark has. Repeatable, and later lists override earlier ones on a matching hash. See [Filelists](#filelists) for what each command does without one. |
 
 ### Filtering & Extraction Options
 
@@ -185,6 +185,6 @@ cargo +nightly fuzz run archive_read fuzz/corpus/archive_read fuzz/seeds/archive
 
 ## Disclaimer
 
-The source code maintained in this repository is AI-generated. The feature specifications and engineering prompts behind it were shaped by human experience and ambition.
+The source code maintained in this repository is AI-generated. The feature specifications and engineering prompts behind it were shaped by human experience.
 
 This project is not affiliated with or endorsed by Crystal Dynamics or CDE Entertainment Ltd. Trademarks belong to their respective owners.
